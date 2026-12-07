@@ -31,6 +31,7 @@ UPSTREAM_DEFAULTS = {
     "odoo_oci_image": "",
     "domains_prod": {},
     "domains_test": {},
+    "smtp_relay_host": "",
 }
 _original_run_copy = copier.run_copy
 

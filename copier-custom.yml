@@ -28,6 +28,51 @@ project_author:
     If private modules do not include this author, pylint will warn you.
   default: Spearhead
 
+# Same as upstream, but defaults to Gmail
+smtp_relay_host:
+  type: str
+  help: >-
+    ⚠️ If you leave this answer empty, all next SMTP settings will be ignored.
+
+    If you supply a valid SMTP host, production Odoo will be able to send emails without
+    needing to configure any `ir.mail_server` record, because Doodba will configure it
+    to use a mail relay that will manage a local mail queue before sending it to the
+    real SMTP endpoint (saving your mails from bad network conditions). The same relay
+    will be used to send backup reports.
+
+    So, what is your SMTP host?
+
+    Example: mail.example.com
+  default: "smtp.gmail.com"
+
+# Same as upstream, but defaults to Spearhead's Gmail account
+smtp_relay_user:
+  type: str
+  when: "{{ smtp_relay_host and true }}"
+  help: >-
+    Indicate the user to connect in the SMTP server you just defined.
+
+    For Odoo to work fine, this user needs to be able to do mail spoofing.
+  default: "info@spearhead.global"
+
+# Same as upstream, but defaults to Spearhead's domain
+smtp_canonical_default:
+  type: str
+  when: "{{ smtp_relay_host and true }}"
+  help: >-
+    Usually, if you send mails like "user@example.com", the canonical domain would be
+    "example.com".
+
+    This canonical domain should have correct SPF, DKIM and DMARC settings that allow
+    the SMTP host to send mails in its name.
+
+    When Odoo tries to send a mail that does not come from a canonical domain, the
+    domain you indicate here will be used when rewriting the address with SRS
+    (https://en.wikipedia.org/wiki/SRS).
+
+    What's your canonical domain?
+  default: "spearhead.global"
+
 # Same as upstream, but with the rclone engine it defaults to a Google Drive path
 backup_dst:
   type: str
@@ -71,7 +116,7 @@ backup_email_from:
     configured.
 
     What email address should it use to send them?
-  default: ""
+  default: "info@spearhead.global"
 
 # Same as upstream, but the rclone engine only sends reports with an SMTP relay
 backup_email_to:
@@ -79,7 +124,7 @@ backup_email_to:
   when: "{{ backup_dst and (backup_engine != 'rclone' or smtp_relay_host) }}"
   help: >-
     Where to send those backup reports?
-  default: ""
+  default: "clopez@spearhead.global"
 
 # Same as upstream, but the rclone engine only sends reports with an SMTP relay
 backup_smtp_report_success:
