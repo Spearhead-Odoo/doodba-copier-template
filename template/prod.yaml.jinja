@@ -36,11 +36,11 @@ services:
       {%- if postgres_version %}
       PGHOST: {{ _key }}-db
       {%- endif %}
-    {% if postgres_version or smtp_relay_host -%}
+    {%- if postgres_version or smtp_relay_host %}
     depends_on:
-    {% if postgres_version -%}
+      {%- if postgres_version %}
       - db
-    {%- endif %}
+      {%- endif %}
       {%- if smtp_relay_host %}
       - smtp
       {%- endif %}
@@ -173,7 +173,7 @@ networks:
   {%- endif %}
 
 volumes:
-  {%- if backup_dst %}
+  {%- if backup_dst and backup_engine != "rclone" %}
   backup_cache:
   {%- endif %}
   filestore:
