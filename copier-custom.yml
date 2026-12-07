@@ -77,7 +77,8 @@ smtp_canonical_default:
 backup_dst:
   type: str
   when: "{{ not postgres_version or postgres_version|float >= 10 }}"
-  default: "{{ ':drive:' ~ project_name if backup_engine == 'rclone' else '' }}"
+  default:
+    "{{ ':drive:OdooBackups' ~ odoo_version|int if backup_engine == 'rclone' else '' }}"
   help: >-
     If you want to use an Amazon S3 bucket, write its URL like
     `boto3+s3://example_bucket[/example/path]` to make sure it works fine.

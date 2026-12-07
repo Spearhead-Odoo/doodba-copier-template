@@ -138,7 +138,9 @@ When copying or updating the project with Copier:
   keep dumps and deleted filestore files (30 by default). Keep the second one at least
   as long as the first one, or older dumps may miss files when restored.
 - `backup_dst`: `:drive:<path>`, the path relative to the folder of step 1. It defaults
-  to `:drive:<project_name>`, so you only need to accept it.
+  to `:drive:OdooBackups<odoo_version>` (e.g. `:drive:OdooBackups18`), a folder shared
+  by every project of that Odoo version. Each database gets its own subfolders, so
+  database names must be unique among those projects.
 - `backup_tz` works like with duplicity. `backup_email_from`, `backup_email_to` and
   `backup_smtp_report_success` too, but they are only asked if the project has an SMTP
   relay. The other duplicity questions are not asked.
@@ -210,7 +212,7 @@ docker compose -f prod.yaml run --rm -v filestore:/mnt/restore backup \
     restore.sh prod latest prod_copy
 
 # List the available dumps
-docker compose -f prod.yaml exec backup rclone lsf :drive:myproject/db/prod
+docker compose -f prod.yaml exec backup rclone lsf :drive:OdooBackups18/db/prod
 
 # A specific dump, keeping the original database name (it must not exist)
 docker compose -f prod.yaml run --rm -v filestore:/mnt/restore backup \
