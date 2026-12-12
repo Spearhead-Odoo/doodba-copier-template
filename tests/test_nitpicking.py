@@ -492,6 +492,36 @@ def test_no_python_write_bytecode_in_devel(
     assert devel["services"]["odoo"]["environment"]["PYTHONDONTWRITEBYTECODE"] == 1
 
 
+def test_docker_workflow_runs_private_addons_tests(
+    cloned_template: Path, tmp_path: Path
+):
+    """CI installs only the dependencies, so the test step installs and tests the
+    private addons; Codecov upload errors do not fail the build."""
+    run_copy(
+        str(cloned_template),
+        str(tmp_path),
+        vcs_ref="test",
+        defaults=True,
+        overwrite=True,
+        unsafe=True,
+    )
+    docker = yaml.safe_load(
+        (tmp_path / ".github" / "workflows" / "docker.yml").read_text()
+    )
+    steps = {
+        step.get("name") or step.get("uses"): step
+        for step in docker["jobs"]["docker"]["steps"]
+    }
+    assert "addons init --private --dependencies" in steps["Install addons"]["run"]
+    assert "--test-enable --init $ADDONS_LIST" in steps["Test addons"]["run"]
+    codecov = next(
+        step
+        for name, step in steps.items()
+        if name.startswith("codecov/codecov-action")
+    )
+    assert codecov["with"]["fail_ci_if_error"] is False
+
+
 def test_migration_env_workflows(cloned_template: Path, tmp_path: Path):
     """The migration env can be built and deployed from its own branch."""
     run_copy(
