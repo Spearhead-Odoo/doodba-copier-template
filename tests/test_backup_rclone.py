@@ -310,5 +310,94 @@ def test_backup_rclone_run(cloned_template: Path, single_project_path: Path):
         assert subject in headers.splitlines()
         assert body.startswith("Databases backed up (2):\n  - prod\n  - prod2\n")
         assert "Failed" not in body.split("Log:", 1)[0]
+        # Both restore scripts restore indexes that use unaccent, which Odoo marks as
+        # IMMUTABLE
+        backup_run(
+            "psql",
+            "-d",
+            "prod2",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-c",
+            "CREATE EXTENSION unaccent",
+            "-c",
+            "ALTER FUNCTION unaccent(text) IMMUTABLE",
+            "-c",
+            "CREATE TABLE t AS SELECT 'é'::text AS name",
+            "-c",
+            "CREATE INDEX t_name_index ON t (unaccent(name))",
+            "-c",
+            "CREATE TABLE ir_attachment AS SELECT 'ir.ui.view' AS res_model,"
+            " 1 AS create_uid, unnest(ARRAY['/web/assets/1/a.js', '/logo.png']) AS url",
+        )
+        write_filestore(
+            "mkdir -p /mnt/restore/filestore/prod2/ab"
+            " && echo one > /mnt/restore/filestore/prod2/ab/abc1"
+        )
+        time.sleep(1)
+        backup_run("backup.sh")
+        docker.compose.run(
+            "backup",
+            ["restore.sh", "prod2", "latest", "restored1"],
+            remove=True,
+            tty=False,
+            volumes=[("filestore", "/mnt/restore")],
+        )
+        # restore-from-backup runs here with a fake odoo to avoid building its image
+        script = (
+            single_project_path / "odoo" / "custom" / "rclone" / "restore-from-backup"
+        ).read_text()
+        backup_run(
+            "sh",
+            "-c",
+            "echo '#!/bin/sh' > /usr/local/bin/odoo && chmod +x /usr/local/bin/odoo",
+        )
+
+        def restore_from_backup(*args: str) -> str:
+            return docker.compose.execute(
+                "backup",
+                ["bash", "-c", script, "restore", *args],
+                tty=False,
+                envs={
+                    "BACKUP_DST": "bk:odoo/project",
+                    "FILESTORE_DIR": "/tmp/filestore",
+                },
+            )
+
+        restore_from_backup("prod2", "latest", "restored2")
+        for restored_db in ("restored1", "restored2"):
+            assert (
+                backup_run(
+                    "psql",
+                    "-d",
+                    restored_db,
+                    "-AtXc",
+                    "SELECT count(*) FROM pg_indexes WHERE indexname = 't_name_index'",
+                )
+                == "1"
+            )
+        assert backup_run("cat", "/tmp/filestore/restored2/ab/abc1") == "one"
+        # With --no-filestore both restore only the dump, without the cached assets,
+        # whose files would be missing; restore.sh doesn't need the filestore volume
+        backup_run("restore.sh", "--no-filestore", "prod2", "latest", "dumponly1")
+        restore_from_backup("--no-filestore", "prod2", "latest", "dumponly2")
+        # An existing filestore is kept, even when replacing the database
+        backup_run("sh", "-c", "echo mine > /tmp/filestore/restored2/ab/abc1")
+        restore_from_backup("-f", "--no-filestore", "prod2", "latest", "restored2")
+        assert backup_run("cat", "/tmp/filestore/restored2/ab/abc1") == "mine"
+        for restored_db, urls in (
+            ("restored1", "/logo.png\n/web/assets/1/a.js"),
+            ("dumponly1", "/logo.png"),
+            ("dumponly2", "/logo.png"),
+            ("restored2", "/logo.png"),
+        ):
+            query = "SELECT url FROM ir_attachment ORDER BY url"
+            assert backup_run("psql", "-d", restored_db, "-AtXc", query) == urls
+        backup_run("test", "!", "-e", "/mnt/restore/filestore/dumponly1")
+        backup_run("test", "!", "-e", "/tmp/filestore/dumponly2")
+        with pytest.raises(DockerException):
+            backup_run("restore.sh", "--bogus", "prod2")
+        with pytest.raises(DockerException):
+            restore_from_backup("--bogus", "prod2")
     finally:
         docker.compose.down(remove_orphans=True, volumes=True)
