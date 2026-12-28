@@ -2,6 +2,7 @@
 {%- import "macros/_traefik1_labels.yml.jinja" as traefik1_labels -%}
 {%- import "macros/_traefik2_labels.yml.jinja" as traefik2_labels -%}
 {%- import "macros/_traefik3_labels.yml.jinja" as traefik3_labels -%}
+{%- import "macros/_traefik3_paths_labels.yml.jinja" as traefik3_labels_2 -%}
 {%- set _key = traefik2_labels.key(project_name, odoo_version, "test") -%}
 {%- set whitelisted_hosts = whitelisted_hosts_test|default([]) -%}
 {#- Restoring rclone backups needs the Drive API and its token refresh endpoint #}

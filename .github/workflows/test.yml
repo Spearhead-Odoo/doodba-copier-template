@@ -26,28 +26,26 @@ env:
   DOODBA_GITHUB_TOKEN: "${{ secrets.DOODBA_GITHUB_TOKEN }}"
 jobs:
   pre-commit:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
-      - uses: &checkout-action actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        name: Checkout project
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: "3.11"
-      - uses: tox-dev/action-pre-commit-uv@e09b8958484dfe71f4ac3bc7afb230ba506402ec # v1.0.5
+      - uses: &checkout-action actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
 
   test:
-    # ubuntu-26.04 runners ship a Docker that rejects the old API used by Traefik 2.4
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: pre-commit
     strategy:
       matrix:
-        odoo-version: ["18.0"]
-        python-version: ["3.12"]
+        odoo-version: ["20.0"]
+        python-version: ["3.14"]
         traefik-version: [3]
         include:
+          - odoo-version: "19.0"
+            python-version: "3.12"
+            traefik-version: 3
           - odoo-version: "18.0"
-            python-version: "3.10"
-            traefik-version: 2
+            python-version: "3.12"
+            traefik-version: 3
           # Only tested 13 and 18 branches internally
           # - odoo-version: "17.0"
           #   python-version: "3.10"
@@ -81,11 +79,11 @@ jobs:
         with:
           fetch-depth: 0 # Fetch all history for all tags and branches
       - name: Set up Docker Compose
-        uses: docker/setup-compose-action@16feee727cbdc83b6a014e6cc26fec4a79bcf30c # v2.2.0
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.4.0
         with:
           version: v2.40.3
       - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
           # Install a specific version of uv.
@@ -100,7 +98,7 @@ jobs:
       # Let tests issue git commits
       - run: git config --global user.name CI
       - run: git config --global user.email CI@GITHUB
-      # Run all tests, which includes linters
+      # Run all tests
       - run: uv run pytest
         env:
           SELECTED_ODOO_VERSIONS: ${{ matrix.odoo-version }}
